@@ -1,0 +1,21 @@
+[Unit]
+Description=Adaptive Wi-Fi power save (off while gaming or busy)
+After=NetworkManager.service
+
+[Service]
+ExecStart=/usr/local/bin/wifi-psd
+Environment=IFACE=wlan0
+Restart=on-failure
+RestartSec=5
+# Flag dir: GameMode scripts (run as the user) create/remove /run/wifi-psd/game
+RuntimeDirectory=wifi-psd
+RuntimeDirectoryMode=1777
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_NETLINK AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

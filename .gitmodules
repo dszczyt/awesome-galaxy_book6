@@ -1,0 +1,8 @@
+[submodule "repos/sc200pc-linux"]
+	path = repos/sc200pc-linux
+	url = https://github.com/Jabbslad/sc200pc-linux.git
+	branch = master
+[submodule "repos/libfprint-fmv-etu906axx-e"]
+	path = repos/libfprint-fmv-etu906axx-e
+	url = https://github.com/dszczyt/libfprint-fmv-etu906axx-e.git
+	branch = feat/add-egismoc-1c7a-05d5

@@ -1,0 +1,66 @@
+#!/bin/bash
+# wifi-psd: adaptive Wi-Fi power save.
+# Power save OFF while a game runs (GameMode flag file) or while traffic is sustained;
+# back ON after HOLD seconds of quiet. Re-applies the wanted state if NetworkManager
+# resets it on reconnect.
+set -u
+
+IFACE=${IFACE:-wlan0}
+INTERVAL=${INTERVAL:-2}          # seconds between samples
+HIGH_PPS=${HIGH_PPS:-120}        # packets/s (rx+tx) that count as "busy"
+HIGH_SAMPLES=${HIGH_SAMPLES:-3}  # consecutive busy samples before switching off
+LOW_PPS=${LOW_PPS:-60}           # while off, traffic above this keeps it off
+HOLD=${HOLD:-60}                 # quiet seconds before switching back on
+FLAG_DIR=${FLAG_DIR:-/run/wifi-psd}
+
+stats=/sys/class/net/$IFACE/statistics
+
+packets() {
+	local rx tx
+	read -r rx <"$stats/rx_packets" 2>/dev/null || return 1
+	read -r tx <"$stats/tx_packets" 2>/dev/null || return 1
+	echo $((rx + tx))
+}
+
+prev=$(packets || echo 0)
+hits=0
+busy_until=0
+last_reason=""
+
+while :; do
+	sleep "$INTERVAL"
+
+	if now=$(packets); then
+		pps=$(((now - prev) / INTERVAL))
+		((pps < 0)) && pps=0
+		prev=$now
+	else
+		pps=0
+		prev=0
+	fi
+
+	t=$EPOCHSECONDS
+	if ((pps >= HIGH_PPS)); then ((hits++)); else hits=0; fi
+	if ((hits >= HIGH_SAMPLES)) || { ((t < busy_until)) && ((pps >= LOW_PPS)); }; then
+		busy_until=$((t + HOLD))
+	fi
+
+	if [[ -e $FLAG_DIR/game ]]; then
+		want=off reason=game
+	elif ((t < busy_until)); then
+		want=off reason=traffic
+	else
+		want=on reason=idle
+	fi
+
+	cur=$(iw dev "$IFACE" get power_save 2>/dev/null) || continue
+	cur=${cur##*: }
+	if [[ $cur != "$want" ]]; then
+		if iw dev "$IFACE" set power_save "$want"; then
+			echo "power_save $want ($reason, ${pps} pkt/s)"
+		fi
+	elif [[ $reason != "$last_reason" ]]; then
+		echo "state $want ($reason, ${pps} pkt/s)"
+	fi
+	last_reason=$reason
+done

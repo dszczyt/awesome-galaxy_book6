@@ -1,0 +1,57 @@
+#!/bin/bash
+# Authenticate a sudo call through the desktop's polkit dialog.
+# Called by pam_exec from /etc/pam.d/sudo ("sufficient"): exit 0 GRANTS sudo,
+# anything else falls through to the console prompts.
+export PATH=/usr/bin LC_ALL=C
+
+[[ -n ${PAM_USER-} && $PAM_USER == "${PAM_RUSER-}" ]] || exit 1
+
+# polkit always authorizes uid 0, and sudo itself runs as root here. pkcheck must
+# therefore get a complete PID,START,UID triplet with the caller's uid: given a
+# partial one, it looks the uid up itself.
+uid=$(id -u -- "$PAM_RUSER") || exit 1
+[[ $uid =~ ^[1-9][0-9]*$ ]] || exit 1
+
+# starttime is field 22; the process name (field 2) may contain spaces and ")".
+stat=$(<"/proc/$PPID/stat") || exit 1
+read -ra fields <<<"${stat##*) }"
+start=${fields[19]-}
+[[ $start =~ ^[1-9][0-9]*$ ]] || exit 1
+
+# Shown in the dialog, so a sudo started in the background can be recognized.
+# The caller picks argv[0] freely: never show it. sudo itself only uses it to
+# tell sudoedit apart, by the "edit" suffix. %q keeps argument limits visible.
+mapfile -d '' -t args <"/proc/$PPID/cmdline"
+((${#args[@]} > 1)) || exit 1
+cmd=sudo
+[[ ${args[0]##*/} == ?*edit ]] && cmd=sudoedit
+cmd+=$(printf ' %q' "${args[@]:1}")
+cmd=${cmd//[<>&]/?}
+# Never ask for approval of a command that is not shown in full.
+((${#cmd} <= 300)) || exit 1
+
+# sudo blocks SIGINT and SIGQUIT while PAM runs, so Ctrl+C only shows up as a
+# pending signal (bits 0x6). Also true when sudo is gone.
+interrupted() {
+  local key value pending=0 seen=
+  while read -r key value; do
+    case $key in SigPnd: | ShdPnd:) seen=1 pending=$((pending | 16#$value)) ;; esac
+  done 2>/dev/null <"/proc/$PPID/status"
+  [[ -z $seen ]] || ((pending & 6))
+}
+
+# timeout: never block a console forever. Killing pkcheck closes the dialog.
+setpriv --pdeathsig TERM timeout 90 \
+  pkcheck --action-id local.sudo.authenticate --process "$PPID,$start,$uid" \
+  --detail cmd "$cmd" --allow-user-interaction &
+child=$!
+
+while [[ -n $(jobs -pr) ]]; do
+  if interrupted; then
+    kill "$child"
+    exit 1
+  fi
+  sleep 0.2
+done
+wait "$child"
+exit $?

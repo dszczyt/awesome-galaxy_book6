@@ -1,0 +1,6 @@
+#!/usr/bin/ash
+
+run_hook() {
+    # A failure only means that the passphrase is asked for.
+    /usr/lib/systemd/systemd-pcrextend --graceful enter-initrd
+}

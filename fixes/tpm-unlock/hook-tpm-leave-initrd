@@ -1,0 +1,11 @@
+#!/usr/bin/ash
+
+run_hook() {
+    # Close the window right after "encrypt": from here on the TPM refuses the
+    # disk key, even to a root partition that somebody swapped for their own.
+    # --graceful only accepts a machine without a TPM, which has no key to give.
+    /usr/lib/systemd/systemd-pcrextend --graceful leave-initrd && return
+    err "Cannot lock the TPM, powering off."
+    sleep 5
+    while :; do poweroff -f; sleep 1; done
+}
