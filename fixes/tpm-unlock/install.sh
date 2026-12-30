@@ -23,15 +23,13 @@ cryptsetup isLuks "$disk" || stop "encrypted disk not found, nothing was changed
 [[ ! -e /etc/kernel/uki.conf ]] || cmp -s "$here/uki.conf" /etc/kernel/uki.conf || stop "/etc/kernel/uki.conf already exists, nothing was changed."
 grep -qE '^HOOKS=.* (tpm-initrd )?encrypt ' "$conf" || stop "unexpected HOOKS line in $conf, nothing was changed."
 
-hooks_done() { grep -qE '^HOOKS=.* tpm-initrd encrypt tpm-leave-initrd ' "$conf"; }
 # An older image without tpm-leave-initrd keeps a valid signature, and somebody
-# may have a copy of it. A new key, enrolled below, makes the TPM refuse it.
-if ! hooks_done || [[ ! -s $priv || ! -s $pub ]]; then
-	for key in "$priv" "$pub"; do
-		[[ ! -e $key ]] || mv "$key" "$key.old"
-	done
-	(umask 077; ukify genkey --pcr-private-key="$priv" --pcr-public-key="$pub")
-fi
+# may have a copy of it. A new key on every run, enrolled below, makes the TPM
+# refuse all the images signed before.
+for key in "$priv" "$pub"; do
+	[[ ! -e $key ]] || mv "$key" "$key.old"
+done
+(umask 077; ukify genkey --pcr-private-key="$priv" --pcr-public-key="$pub")
 chmod 600 "$priv"; chmod 644 "$pub"
 for hook in tpm-initrd tpm-leave-initrd; do
 	install -Dm644 "$here/hook-$hook" "/etc/initcpio/hooks/$hook"
@@ -39,7 +37,7 @@ for hook in tpm-initrd tpm-leave-initrd; do
 done
 install -Dm644 "$here/uki.conf" /etc/kernel/uki.conf
 # Also upgrades a HOOKS line that has tpm-initrd alone.
-if ! hooks_done; then
+if ! grep -qE '^HOOKS=.* tpm-initrd encrypt tpm-leave-initrd ' "$conf"; then
 	[[ -e $conf.before-tpm ]] || cp "$conf" "$conf.before-tpm"
 	sed -i '/^HOOKS=/{s/ tpm-initrd / /;s/ tpm-leave-initrd / /;s/ encrypt / tpm-initrd encrypt tpm-leave-initrd /}' "$conf"
 fi

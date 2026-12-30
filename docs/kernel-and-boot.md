@@ -94,7 +94,7 @@ The script rebuilds your boot images, and a rebuild drops their Secure Boot sign
 
 Two hooks surround `encrypt`. `tpm-initrd` opens the window in which the TPM releases the key, and `tpm-leave-initrd` closes it before the root partition is mounted. Without the second one, someone could swap your root partition for their own and ask the TPM for your key from there. If the second hook cannot lock the TPM, it powers the laptop off.
 
-If you used an earlier version without that second hook, run the script again. It creates a new signing key, so the TPM refuses the old boot images. It keeps the previous key as `.old`: delete both `.old` files once the new images start.
+Each run creates a new signing key, so the TPM refuses the boot images you built before. If you used an earlier version without the second hook, run the script again. It keeps the previous key as `.old`: delete both `.old` files once the new images start.
 
 Treat the PCR 7 binding and the second hook as experimental: I have not run them end to end. Keep a live USB stick at hand. The PCR 11 signature survives kernel updates. PCR 7 changes when you update the Secure Boot keys: type your passphrase, then run the script again.
 
