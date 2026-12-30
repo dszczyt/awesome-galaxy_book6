@@ -19,8 +19,16 @@ start=${fields[19]-}
 [[ $start =~ ^[1-9][0-9]*$ ]] || exit 1
 
 # Shown in the dialog, so a sudo started in the background can be recognized.
-cmd=$(tr '\0<>&' ' ???' <"/proc/$PPID/cmdline" | tr -cd '[:print:]')
-((${#cmd} > 300)) && cmd="${cmd:0:300} [...]"
+# The caller picks argv[0] freely: never show it. sudo itself only uses it to
+# tell sudoedit apart, by the "edit" suffix. %q keeps argument limits visible.
+mapfile -d '' -t args <"/proc/$PPID/cmdline"
+((${#args[@]} > 1)) || exit 1
+cmd=sudo
+[[ ${args[0]##*/} == ?*edit ]] && cmd=sudoedit
+cmd+=$(printf ' %q' "${args[@]:1}")
+cmd=${cmd//[<>&]/?}
+# Never ask for approval of a command that is not shown in full.
+((${#cmd} <= 300)) || exit 1
 
 # sudo blocks SIGINT and SIGQUIT while PAM runs, so Ctrl+C only shows up as a
 # pending signal (bits 0x6). Also true when sudo is gone.

@@ -63,6 +63,7 @@ Run it from your desktop session. The script changes `/etc/pam.d/sudo` last, aft
 
 - `Ctrl+C` closes the dialog. The terminal prompt may follow, and a second `Ctrl+C` leaves `sudo`.
 - An abandoned `sudo` can count as two failed attempts. Arch locks an account for 10 minutes after three, so two abandoned prompts can lock you out. `faillock --user "$USER" --reset` clears the counter, and `deny` in `/etc/security/faillock.conf` raises the limit.
+- The dialog shows the full command. If it exceeds 300 characters, `sudo` skips the dialog and asks in the terminal. Without a terminal it fails: put a long command in a script.
 - When pacman creates `/etc/pam.d/sudo.pacnew`, keep the `pam_exec.so` line as you merge.
 
 To go back:
