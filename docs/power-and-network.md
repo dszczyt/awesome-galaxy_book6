@@ -54,19 +54,31 @@ SUBSYSTEM=="pci", ATTR{power/control}="auto"
 
 ## Battery charge limit
 
-The battery is `BAT1`. Set the limit in KDE's power settings, or with `/etc/udev/rules.d/99-battery-threshold.rules`:
+I stop the charge at 90% to spare the battery, `BAT1`. Set the limit now:
+
+```bash
+echo 90 | sudo tee /sys/class/power_supply/BAT1/charge_control_end_threshold
+```
+
+The firmware remembers the value across reboots. I found it back at 100 after a BIOS update, the most likely cause, so I also set it at boot, in `/etc/udev/rules.d/99-battery-threshold.rules`:
 
 ```
-ACTION=="add", SUBSYSTEM=="power_supply", KERNEL=="BAT1", ATTR{charge_control_end_threshold}="90"
+ACTION=="bind", DRIVER=="samsung-galaxybook", ATTR{[power_supply/BAT1]charge_control_end_threshold}="90"
 ```
 
-Check the value the firmware uses:
+If you copied my earlier rule, which started with `ACTION=="add", SUBSYSTEM=="power_supply"`, replace it. It ran before the `samsung-galaxybook` driver had created the file, and udev logged `Could not chase sysfs attribute`.
+
+I installed the new rule on 30 December 2026 and have not rebooted since. To test it, set another value, reboot and read it back:
+
+```bash
+echo 95 | sudo tee /sys/class/power_supply/BAT1/charge_control_end_threshold
+```
 
 ```bash
 cat /sys/class/power_supply/BAT1/charge_control_end_threshold
 ```
 
-On my laptop this rule is in place and the file still reads `100`. I have not found out why, so don't trust the rule without checking.
+`90` means that the rule works. `95` means that udev did not apply it.
 
 ## Power profiles
 

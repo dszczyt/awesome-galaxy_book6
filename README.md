@@ -15,13 +15,16 @@ I run Arch Linux on a 16" Galaxy Book6 Pro and keep my working setup here: guide
 | Hardware | State | Guide |
 |---|---|---|
 | Deep idle states (C10) | Works since kernel 7.1 | [Kernel and boot](docs/kernel-and-boot.md) |
+| P, E and LP-E cores | Desktop kept off the four cores without L3 cache | [CPU cores](docs/cpu-cores.md) |
+| NPU | Works, and runs the MemPalace embeddings | [NPU](docs/npu.md) |
 | Disk unlock by TPM | Experimental. Needs Secure Boot: read the warning first | [Kernel and boot](docs/kernel-and-boot.md#unlock-the-disk-with-the-tpm) |
 | Display, PSR, hardware video decoding | Works with Panel Replay off | [Display and GPU](docs/display-and-gpu.md) |
 | Smooth desktop under memory pressure | Needs four out-of-tree kernel modules on 7.3 and 7.4 | [Desktop stalls](docs/desktop-stalls.md) |
 | Front camera | Needs out-of-tree drivers. The public ones build on 7.3 and fail on 7.4 | [Camera](docs/camera.md) |
 | Fingerprint reader | Needs a patched libfprint | [Fingerprint and sudo](docs/fingerprint.md) |
 | Speakers | Work. `linux-firmware-cirrus` now ships the firmware, and I still run the Windows copy | [Audio](docs/audio.md) |
-| Wi-Fi, battery | Work, with tuning | [Power and network](docs/power-and-network.md) |
+| Battery | Charge limit at 90% | [Power and network](docs/power-and-network.md#battery-charge-limit) |
+| Wi-Fi | Works, with tuning | [Power and network](docs/power-and-network.md) |
 | Zram, swap, Btrfs snapshots | Work, with tuning | [Memory and storage](docs/memory-and-storage.md) |
 | Full framebuffer compression | Blocked: Samsung locks the BIOS setting | [DVMT and the BIOS](docs/bios-dvmt.md) |
 
@@ -31,7 +34,8 @@ I run Arch Linux on a 16" Galaxy Book6 Pro and keep my working setup here: guide
 2. Apply the [memory settings](docs/memory-and-storage.md).
 3. Install the [desktop stall fixes](docs/desktop-stalls.md) if you run kernel 7.3 or 7.4.
 4. Add the [camera](docs/camera.md) (kernel 7.3 only) and [fingerprint](docs/fingerprint.md) drivers.
-5. Pick what you want from [power and network](docs/power-and-network.md).
+5. Limit the [battery charge to 90%](docs/power-and-network.md#battery-charge-limit).
+6. Pick what you want from [CPU cores](docs/cpu-cores.md), [NPU](docs/npu.md) and [power and network](docs/power-and-network.md).
 
 ## Repository layout
 
@@ -42,6 +46,7 @@ I run Arch Linux on a 16" Galaxy Book6 Pro and keep my working setup here: guide
 | [`fixes/tpm-unlock/`](fixes/tpm-unlock/) | Signed TPM policy for unified kernel images with a busybox initramfs |
 | [`fixes/sudo-dialog/`](fixes/sudo-dialog/) | `sudo` through the KDE authentication dialog |
 | [`fixes/wifi-psd/`](fixes/wifi-psd/) | Adaptive Wi-Fi power saving |
+| [`fixes/mempalace-npu/`](fixes/mempalace-npu/) | MemPalace add-on that computes embeddings on the NPU |
 | [`pkgbuilds/`](pkgbuilds/) | Arch package for the patched libfprint |
 | [`repos/sc200pc-linux`](https://github.com/Jabbslad/sc200pc-linux) | Submodule: camera drivers by Jabbslad |
 | [`repos/libfprint-fmv-etu906axx-e`](https://github.com/dszczyt/libfprint-fmv-etu906axx-e) | Submodule: my libfprint branch with this fingerprint reader |
