@@ -65,6 +65,21 @@ Two of these reverse my earlier advice:
 
 Files in `/etc/sysctl.d` load in name order and the last one wins. Keep each setting in one file.
 
+## Cap the heaviest programs
+
+A browser tab that leaks can fill the memory and freeze the desktop. I give Firefox a hard limit, in `~/.config/systemd/user/app-firefox@.service.d/memory.conf`:
+
+```ini
+[Service]
+MemoryMax=14G
+```
+
+At the limit, the kernel kills a process of that program, often a tab, and the desktop keeps running. The same `[Scope]` setting works for programs that KDE starts in a scope: I cap Claude Desktop at 18 GB in `~/.config/systemd/user/app-com.anthropic.Claude-.scope.d/memory.conf`.
+
+Don't add `MemoryHigh` or `MemorySwapMax`. With a swap limit, `kswapd` kept retrying pages it could no longer swap out: I counted 11 million failures on 20 December 2026.
+
+Apply the change with `systemctl --user daemon-reload`, then restart the program.
+
 ## Transparent huge pages
 
 Create `/etc/tmpfiles.d/thp.conf`:
