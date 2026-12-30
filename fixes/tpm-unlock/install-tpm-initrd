@@ -1,0 +1,10 @@
+#!/bin/bash
+
+build() {
+    add_binary /usr/lib/systemd/systemd-pcrextend
+    add_runscript
+}
+
+help() {
+    echo "Measures the initrd boot phase into the TPM (PCR 11), so that a signed policy can unlock the disk. Must come before encrypt."
+}

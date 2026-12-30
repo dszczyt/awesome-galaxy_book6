@@ -1,0 +1,18 @@
+[Unit]
+Description=Restart background memory reclaim when the kernel gives up on it
+ConditionPathExists=/sys/fs/cgroup/user.slice/memory.reclaim
+
+[Service]
+ExecStart=/usr/local/lib/desktop-stall-fixes/kswapd-watch
+Restart=on-failure
+RestartSec=30
+# It has to keep running when memory is short.
+OOMScoreAdjust=-500
+MemoryMin=8M
+ProtectSystem=strict
+ProtectHome=yes
+PrivateNetwork=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

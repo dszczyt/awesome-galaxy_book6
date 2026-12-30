@@ -1,0 +1,16 @@
+[Unit]
+Description=Load the graphics driver fixes for desktop stalls
+# ttm_noreclaim and the xe_ modules need xe to be bound, which is certain once the display runs.
+After=display-manager.service
+# "|": one of them is enough.
+ConditionKernelVersion=|7.[34].*-arch*
+ConditionKernelVersion=|7.4.0-[0-9]*-mainline
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# -a loads the other modules even if one fails.
+ExecStart=/usr/bin/modprobe -a gpuvm_hotfix ttm_noreclaim xe_queue_hotfix xe_fbpin_hotfix
+
+[Install]
+WantedBy=graphical.target

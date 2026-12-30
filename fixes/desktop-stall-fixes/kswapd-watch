@@ -1,0 +1,48 @@
+#!/bin/bash
+# Restart background memory reclaim when the kernel has given up on it.
+#
+# After repeated failures the kernel stops kswapd ("node_unreclaimable: 1") and
+# resumes it only once some reclaim succeeds while free memory is above the
+# high watermark. Until then every program has to free memory by itself, which
+# freezes the desktop. This drops just enough file cache to get above it.
+set -u
+zoneinfo=${1:-/proc/zoneinfo}
+reclaim=${2:-/sys/fs/cgroup/user.slice/memory.reclaim}
+interval=${3:-5}
+cooldown=${4:-30}
+
+# Prints the number of KiB to reclaim, or nothing when kswapd is fine.
+# $1: margin above the high watermark, in KiB.
+needed() {
+	awk -v margin="$1" '
+		/node_unreclaimable:/ && $2 == 1 { stopped = 1 }
+		/^Node/                          { normal = ($4 == "Normal") }
+		normal && /pages free/           { free = $3 }
+		normal && $1 == "high" && !high  { high = $2 }
+		END {
+			if (!stopped || !high) exit
+			kib = (high - free) * 4 + margin
+			if (kib < 32768) kib = 32768
+			if (kib > 2097152) kib = 2097152
+			printf "%d\n", kib
+		}' "$zoneinfo"
+}
+
+while sleep "$interval"; do
+	[[ -n $(needed 0) ]] || continue
+	# Programs may use the memory as fast as it is freed: try again at once,
+	# with more margin, instead of leaving the desktop stuck.
+	state="still stopped" total=0
+	for try in 1 2 3; do
+		kib=$(needed $((try * 393216)))
+		if [[ -z $kib ]]; then state=running; break; fi
+		# swappiness=0: drop file cache only, never swap programs out.
+		# Go through user.slice, not node0/reclaim: node-wide reclaim also
+		# runs the xe shrinker, which moves graphics buffers out to swap.
+		echo "${kib}K swappiness=0" | timeout 20 tee "$reclaim" >/dev/null
+		total=$((total + kib))
+	done
+	[[ -n $(needed 0) ]] || state=running
+	echo "kswapd had stopped; asked for ${total} KiB of cache, kswapd is $state"
+	sleep "$cooldown"
+done
